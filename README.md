@@ -74,7 +74,7 @@ After that, dictation just works. To change settings later:
 If you need a speech transcription server, there are two included in the source.
 They're purpose-built for STT-Flow — model installation, onloading, and offloading
 are handled automatically, so the server isn't always consuming system resources.
-The ONNX Parakeet CPU server runs directly on your machine (no Docker needed):
+The ONNX Parakeet CPU server (25 European languages, auto-detect) runs directly on your machine (no Docker needed):
 
 ```bash
 cd stt_servers/parakeet-onnx-server-cpu
