@@ -1,0 +1,10 @@
+services:
+  parakeet-onnx-cpu:
+    build: .
+    ports:
+      - "8050:8000"
+    environment:
+      - IDLE_TIMEOUT=${IDLE_TIMEOUT:-300}
+    volumes:
+      - ./models-cache:/root/.cache
+      - ./model:/app/model:rw

@@ -1,0 +1,275 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-linux-x86_64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      digest: ${{ steps.upload.outputs.digest }}
+      digest-no-extras: ${{ steps.upload-no-extras.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv python install 3.12
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc
+      - run: |
+          uv venv venv-stt-flow --python 3.12
+          uv pip install --python venv-stt-flow -e ".[linux]" "nuitka[onefile]"
+
+      - name: Build without extras
+        run: |
+          source venv-stt-flow/bin/activate
+          bash scripts/compile.sh
+      - run: |
+          chmod +x stt-flow
+          tar -czf stt-flow-x86_64-linux-no-extras.tar.gz stt-flow
+          rm stt-flow
+
+      - name: Build with extras
+        run: |
+          source venv-stt-flow/bin/activate
+          bash scripts/compile.sh --full
+      - run: |
+          chmod +x stt-flow
+          tar -czf stt-flow-x86_64-linux.tar.gz stt-flow
+
+      - run: ./stt-flow --help 2>&1 | head -5 || true
+
+      - id: upload-no-extras
+        uses: ./.github/release/upload
+        with:
+          name: build-linux-x86_64-no-extras
+          path: stt-flow-x86_64-linux-no-extras.tar.gz
+      - id: upload
+        uses: ./.github/release/upload
+        with:
+          name: build-linux-x86_64
+          path: stt-flow-x86_64-linux.tar.gz
+
+  build-linux-aarch64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    outputs:
+      digest: ${{ steps.upload.outputs.digest }}
+      digest-no-extras: ${{ steps.upload-no-extras.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv python install 3.12
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc
+      - run: |
+          uv venv venv-stt-flow --python 3.12
+          uv pip install --python venv-stt-flow -e ".[linux]" "nuitka[onefile]"
+
+      - name: Build without extras
+        run: |
+          source venv-stt-flow/bin/activate
+          bash scripts/compile.sh
+      - run: |
+          chmod +x stt-flow
+          tar -czf stt-flow-aarch64-linux-no-extras.tar.gz stt-flow
+          rm stt-flow
+
+      - name: Build with extras
+        run: |
+          source venv-stt-flow/bin/activate
+          bash scripts/compile.sh --full
+      - run: |
+          chmod +x stt-flow
+          tar -czf stt-flow-aarch64-linux.tar.gz stt-flow
+
+      - run: ./stt-flow --help 2>&1 | head -5 || true
+
+      - id: upload-no-extras
+        uses: ./.github/release/upload
+        with:
+          name: build-linux-aarch64-no-extras
+          path: stt-flow-aarch64-linux-no-extras.tar.gz
+      - id: upload
+        uses: ./.github/release/upload
+        with:
+          name: build-linux-aarch64
+          path: stt-flow-aarch64-linux.tar.gz
+
+  build-macos-arm64:
+    runs-on: macos-15
+    timeout-minutes: 120
+    outputs:
+      digest: ${{ steps.upload.outputs.digest }}
+      digest-no-extras: ${{ steps.upload-no-extras.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv python install 3.12
+      - run: |
+          uv venv venv-stt-flow --python 3.12
+          uv pip install --python venv-stt-flow -e ".[macos]" "nuitka[onefile]"
+
+      - name: Install DMG tools
+        run: |
+          brew install graphicsmagick
+          npm install --global create-dmg
+
+      - name: Generate app icon
+        run: |
+          mkdir -p icons/stt-flow.iconset
+          for size in 16 32 128 256 512; do
+            sips -z $size $size icons/stt-flow.png \
+              --out "icons/stt-flow.iconset/icon_${size}x${size}.png"
+            sips -z $((size*2)) $((size*2)) icons/stt-flow.png \
+              --out "icons/stt-flow.iconset/icon_${size}x${size}@2x.png"
+          done
+          sips -z 1024 1024 icons/stt-flow.png \
+            --out "icons/stt-flow.iconset/icon_512x512@2x.png"
+          iconutil -c icns icons/stt-flow.iconset -o icons/stt-flow.icns
+
+      - name: Build without extras
+        run: |
+          source venv-stt-flow/bin/activate
+          bash scripts/compile.sh
+      - run: |
+          mv stt-flow.app stt-flow-no-extras.app
+
+      - name: Build with extras
+        run: |
+          source venv-stt-flow/bin/activate
+          bash scripts/compile.sh --full
+      - name: Create DMGs
+        run: |
+          mkdir -p dmg-output
+          create-dmg stt-flow.app dmg-output --overwrite --no-code-sign
+          mv dmg-output/*.dmg stt-flow-arm64-macos.dmg
+          create-dmg stt-flow-no-extras.app dmg-output --overwrite --no-code-sign
+          mv dmg-output/*.dmg stt-flow-arm64-macos-no-extras.dmg
+
+      - name: Smoke test
+        run: |
+          BIN="stt-flow.app/Contents/MacOS/stt-flow-bin"
+          [[ -f "$BIN" ]] && { chmod +x "$BIN"; "$BIN" --help 2>&1 | head -5 || true; }
+
+      - id: upload-no-extras
+        uses: ./.github/release/upload
+        with:
+          name: build-macos-arm64-no-extras
+          path: stt-flow-arm64-macos-no-extras.dmg
+      - id: upload
+        uses: ./.github/release/upload
+        with:
+          name: build-macos-arm64
+          path: stt-flow-arm64-macos.dmg
+
+  build-windows-x86_64:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    outputs:
+      digest: ${{ steps.upload.outputs.digest }}
+      digest-no-extras: ${{ steps.upload-no-extras.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv python install 3.12
+      - name: Install MinGW
+        run: choco install mingw -y --no-progress
+      - run: |
+          uv venv venv-stt-flow --python 3.12
+          uv pip install --python venv-stt-flow -e ".[windows]" "nuitka[onefile]" imageio
+
+      - name: Build without extras
+        shell: bash
+        run: |
+          source venv-stt-flow/Scripts/activate
+          bash scripts/compile.sh
+      - shell: bash
+        run: mv stt-flow.exe stt-flow-no-extras.exe
+
+      - name: Build with extras
+        shell: bash
+        run: |
+          source venv-stt-flow/Scripts/activate
+          bash scripts/compile.sh --full
+      - shell: bash
+        run: |
+          mv stt-flow.exe stt-flow-x86_64-windows.exe
+          mv stt-flow-no-extras.exe stt-flow-x86_64-windows-no-extras.exe
+
+      - id: upload-no-extras
+        uses: ./.github/release/upload
+        with:
+          name: build-windows-x86_64-no-extras
+          path: stt-flow-x86_64-windows-no-extras.exe
+      - id: upload
+        uses: ./.github/release/upload
+        with:
+          name: build-windows-x86_64
+          path: stt-flow-x86_64-windows.exe
+
+  release:
+    needs:
+      - build-linux-x86_64
+      - build-linux-aarch64
+      - build-macos-arm64
+      - build-windows-x86_64
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/release/
+          sparse-checkout-cone-mode: false
+
+      - name: Download all builds (verify digests)
+        uses: ./.github/release/download
+        with:
+          pattern: build-*
+          digests: >-
+            build-linux-x86_64=${{ needs.build-linux-x86_64.outputs.digest }}
+            build-linux-x86_64-no-extras=${{ needs.build-linux-x86_64.outputs.digest-no-extras }}
+            build-linux-aarch64=${{ needs.build-linux-aarch64.outputs.digest }}
+            build-linux-aarch64-no-extras=${{ needs.build-linux-aarch64.outputs.digest-no-extras }}
+            build-macos-arm64=${{ needs.build-macos-arm64.outputs.digest }}
+            build-macos-arm64-no-extras=${{ needs.build-macos-arm64.outputs.digest-no-extras }}
+            build-windows-x86_64=${{ needs.build-windows-x86_64.outputs.digest }}
+            build-windows-x86_64-no-extras=${{ needs.build-windows-x86_64.outputs.digest-no-extras }}
+
+      - name: Gather release files
+        run: |
+          mkdir -p dist
+          cp "$RUNNER_TEMP"/in/build-*/* dist/
+
+      - name: Generate checksums
+        run: |
+          cd dist
+          sha256sum stt-flow-* > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Generate artifact attestations
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: dist/*
+
+      - name: Upload to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          gh release create "$TAG" \
+            --title "$TAG" \
+            --notes "See release notes for details." \
+            dist/*

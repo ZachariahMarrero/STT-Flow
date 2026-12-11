@@ -1,0 +1,48 @@
+services:
+  parakeet:
+    build:
+      context: . 
+      #/parakeet
+      network: host
+    container_name: stt-parakeet
+    runtime: nvidia
+    environment:
+      # Expose all NVIDIA GPUs to the container. Set to a specific GPU
+      # index (e.g. "0") to use only one. Also respected by most ML
+      # frameworks via CUDA_VISIBLE_DEVICES.
+      - NVIDIA_VISIBLE_DEVICES=all
+      - MIN_VRAM_GB=6        # Min GPU memory (GB) before falling back to CPU.
+                             # Set very high (e.g. 999) to force CPU-only use.
+      #- ALLOW_CPU_INFERENCE=0  # 1=allow CPU fallback, 0=error on low VRAM
+      - GPU_DEVICE=0       # GPUs to consider: all, single index (0), or list (0,1,5)
+      #- GPU_POLICY=mostfree  # Selection: mostfree or random
+      - MODEL_DTYPE=float32 #bfloat16   # Uncomment to use bfloat16 (saves VRAM, may affect accuracy)
+      - OFFLOAD_GPU_IDLE=300 #GPU→CPU idle (seconds), 0=never offload
+      #- OFFLOAD_CPU_IDLE=600  # CPU→disk after 600s idle on CPU (default)
+      #- ALLOW_CPU_INFERENCE=1  # Allow CPU fallback when GPU memory is low
+      #- CUDA_GRAPHS=1            # 1=enable CUDA graph caching (faster, more VRAM)
+      #- OFFLOAD_GPU_IDLE=300   # Seconds idle before GPU→CPU offload (0=never)
+      #- OFFLOAD_CPU_IDLE=600   # Seconds idle on CPU before disk offload (0=keep)
+      #- OFFLOAD_SKIP_CPU=0     # Set to 1 to skip CPU RAM, go GPU→disk
+    ports:
+      - "8050:8000"
+    volumes:
+      # Mount the app code for hot-reload during development.
+      - ./app/main.py:/app/main.py
+      # Mount only the specific model directory so the ~1.2 GB model persists.
+      # The path is relative to the user's home folder.
+      # On WSL2, this is the WSL home folder (e.g. /home/you/...), NOT the
+      # Windows home folder (/mnt/c/Users/...). Cross-filesystem I/O via /mnt/c
+      # is throttled by the 9P protocol (~400 MB/s) and will cause noticeably
+      # slow model loading — keep the cache inside WSL's ext4 filesystem.
+      - ~/.cache/huggingface/hub/models--nvidia--parakeet-tdt-0.6b-v2:/root/.cache/huggingface/hub/models--nvidia--parakeet-tdt-0.6b-v2
+      - ~/.cache/huggingface/hub/parakeet-tdt-0.6b-v2-bf16.nemo:/root/.cache/huggingface/hub/parakeet-tdt-0.6b-v2-bf16.nemo
+    # -OO strips asserts and docstrings (smaller/faster). Remove if you
+    # need to debug errors that may be optimized away.
+    command: python3 -OO -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    deploy:
+      resources:
+        limits:
+          cpus: "4"      # Max 4 CPU cores
+          memory: 8g     # Max 8 GB RAM (model alone uses ~3 GB at FP16)
+    restart: unless-stopped

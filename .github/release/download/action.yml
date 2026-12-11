@@ -1,0 +1,30 @@
+name: Download and verify release artifact
+description: Downloads artifacts and verifies SHA-256 digests
+inputs:
+  pattern: { required: true, description: Glob pattern for artifact names }
+  digests: { required: true, description: Space-separated name=digest pairs }
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v7
+      with:
+        pattern: ${{ inputs.pattern }}
+        path: ${{ runner.temp }}/in
+        merge-multiple: false
+    - shell: bash
+      run: |
+        failures=0
+        for pair in ${{ inputs.digests }}; do
+          name="${pair%%=*}"
+          expected="${pair#*=}"
+          dir="${{ runner.temp }}/in/$name"
+          [[ -d "$dir" ]] || { echo "::error::Artifact $name not found"; failures=$((failures+1)); continue; }
+          actual=$(cd "$dir" && sha256sum * | awk '{print $1; exit}')
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::Digest mismatch for $name"
+            failures=$((failures+1))
+          else
+            echo "  [ok] $name verified"
+          fi
+        done
+        (( failures == 0 )) || exit 1

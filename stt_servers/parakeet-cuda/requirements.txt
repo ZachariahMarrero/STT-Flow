@@ -1,0 +1,14 @@
+torch>=2.0
+nemo_toolkit[asr]>=2.6.0
+tokenizers>=0.19.0
+fastapi
+numpy
+#<2
+uvicorn
+websockets
+python-multipart
+ffmpeg-python
+cuda-python #>=12.3
+matplotlib
+pyarrow<18
+

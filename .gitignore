@@ -1,0 +1,44 @@
+# ONNX server model files (multi-GB, not version-controlled)
+onnx-server/model/
+onnx-server/models/
+onnx-server/models-cache/
+onnx-server-cuda/model/
+onnx-server-cuda/models/
+onnx-server-cuda/models-cache/
+
+# Parakeet model files / cache (if any)
+parakeet/**/model/
+parakeet/**/models/
+parakeet/**/cache/
+
+# Virtual environments
+.venv/
+stt-flow/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# Env files (template is .env.example)
+.env
+
+# Test artifacts
+test_recording.wav
+
+# Build artifacts (PyInstaller, Nuitka, etc.)
+dist/
+build/
+*.spec
+
+# Compiled C speedups (rebuilt by scripts/compile.sh)
+stt_flow/_speedups*.so
+stt_flow/_speedups*.dylib
+stt_flow/_speedups*.dll
+
+# Generated app icon artifacts
+icons/*.icns
+icons/*.iconset
+.DS_Store
+Thumbs.db

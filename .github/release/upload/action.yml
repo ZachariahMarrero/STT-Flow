@@ -1,0 +1,23 @@
+name: Upload release artifact
+description: Uploads a build artifact with its SHA-256 digest
+inputs:
+  name: { required: true, description: Artifact name }
+  path: { required: true, description: File path }
+outputs:
+  digest:
+    description: SHA-256 hex digest
+    value: ${{ steps.digest.outputs.digest }}
+runs:
+  using: composite
+  steps:
+    - id: digest
+      shell: bash
+      run: |
+        digest=$(sha256sum ${{ inputs.path }} | cut -d' ' -f1)
+        echo "digest=$digest" >> "$GITHUB_OUTPUT"
+    - uses: actions/upload-artifact@v6
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+        if-no-files-found: error
+        retention-days: 1
